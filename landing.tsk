@@ -1,0 +1,1015 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+import { Link } from "wouter";
+import { motion, useInView } from "framer-motion";
+import {
+  Zap, Shield, Cpu, Server, Database,
+  ChevronDown, Check, ArrowRight, Play, Menu, X,
+  Layers, Bot, Lock, Rocket, GitBranch, Activity
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+const PRICING_MATRIX = {
+  currencies: {
+    USD: { symbol: "$", rate: 1,    locale: "en-US", code: "USD" },
+    EUR: { symbol: "€", rate: 0.92, locale: "en-DE", code: "EUR" },
+    INR: { symbol: "₹", rate: 83.5, locale: "en-IN", code: "INR" },
+  },
+  annualDiscountRate: 0.8,
+  plans: [
+    {
+      id: "starter",
+      name: "Starter",
+      baseMonthlyUsd: 29,
+      tagline: "Perfect for solo developers and small projects.",
+      popular: false,
+      cta: "Start Free Trial",
+      ctaVariant: "outline" as const,
+      features: ["1,000 executions / month","50+ basic integrations","Community support","1 week log retention"],
+    },
+    {
+      id: "pro",
+      name: "Pro",
+      baseMonthlyUsd: 79,
+      tagline: "For scaling teams that need more power.",
+      popular: true,
+      cta: "Upgrade to Pro",
+      ctaVariant: "default" as const,
+      features: ["50,000 executions / month","All 500+ integrations","Priority email support","3 months log retention","Custom webhooks"],
+    },
+    {
+      id: "enterprise",
+      name: "Enterprise",
+      baseMonthlyUsd: 299,
+      tagline: "Advanced security, control, and support.",
+      popular: false,
+      cta: "Contact Sales",
+      ctaVariant: "outline" as const,
+      features: ["Unlimited executions","Dedicated success manager","SSO & Advanced Role Management","SOC2 & HIPAA compliance","On-premise deployment available"],
+    },
+  ],
+} as const;
+
+type CurrencyCode = keyof typeof PRICING_MATRIX.currencies;
+
+const bentoFeatures = [
+  {
+    id: "canvas",
+    icon: <Layers className="w-7 h-7" />,
+    title: "Infinite Visual Canvas",
+    description: "Design and orchestrate complex multi-agent pipelines on a drag-and-drop canvas with 200+ prebuilt nodes. No code required.",
+    span: "md:col-span-2",
+    accent: true,
+    visual: "canvas",
+  },
+  {
+    id: "autonomous",
+    icon: <Bot className="w-7 h-7" />,
+    title: "Autonomous Execution",
+    description: "Deploy AI agents that reason, adapt, and self-correct — running 24/7 without supervision.",
+    span: "md:col-span-1",
+    accent: false,
+    visual: "pulse",
+  },
+  {
+    id: "encryption",
+    icon: <Lock className="w-7 h-7" />,
+    title: "End-to-End Encryption",
+    description: "Bank-grade AES-256 encryption at rest and in transit. SOC2 Type II and HIPAA compliant by default.",
+    span: "md:col-span-1",
+    accent: false,
+    visual: "shield",
+  },
+  {
+    id: "production",
+    icon: <Rocket className="w-7 h-7" />,
+    title: "Production Ready",
+    description: "99.99% uptime SLA, global edge deployment, automatic failover and horizontal scaling from day one.",
+    span: "md:col-span-2",
+    accent: false,
+    visual: "metrics",
+  },
+];
+
+const testimonials = [
+  {
+    quote: "Armory AI allowed us to scale our internal AI operations 10x without hiring a single new operations engineer.",
+    name: "Sarah Chen",
+    title: "CTO, DataSync Inc.",
+    initial: "S",
+  },
+  {
+    quote: "The visual builder combined with enterprise-grade security means our dev and compliance teams are finally aligned.",
+    name: "Marcus Rodriguez",
+    title: "Head of Engineering, FinTech Global",
+    initial: "M",
+  },
+  {
+    quote: "We migrated our entire orchestration layer to Armory AI in two weeks. Real-time telemetry alone saved countless hours.",
+    name: "Elena Rostova",
+    title: "VP of Product, AeroAI",
+    initial: "E",
+  },
+];
+
+function ParticleCanvas() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const animRef = useRef<number>(0);
+
+  const init = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let W = canvas.offsetWidth;
+    let H = canvas.offsetHeight;
+    canvas.width = W;
+    canvas.height = H;
+
+    const COUNT = Math.floor((W * H) / 12000);
+    const LINK_DIST = 170;
+    const GOLD = "255,200,1";
+    const TEAL = "17,76,90";
+
+    type Particle = {
+      x: number; y: number;
+      vx: number; vy: number;
+      r: number;
+      pulse: number;
+      pulseSpeed: number;
+      color: string;
+    };
+
+    const particles: Particle[] = Array.from({ length: COUNT }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      r: Math.random() * 1.6 + 0.6,
+      pulse: Math.random() * Math.PI * 2,
+      pulseSpeed: 0.007 + Math.random() * 0.011,
+      color: Math.random() > 0.65 ? GOLD : TEAL,
+    }));
+
+    type ShootingStar = {
+      x: number; y: number;
+      vx: number; vy: number;
+      life: number; maxLife: number;
+      tailLen: number;
+      alpha: number;
+    };
+
+    const shootingStars: ShootingStar[] = [];
+    let spawnTimer = 0;
+    const SPAWN_INTERVAL = 90; // frames between spawns (~1.5s at 60fps)
+
+    const spawnStar = () => {
+      const angle = (Math.PI / 4) + (Math.random() - 0.5) * 0.5; // ~45° with variance
+      const speed = 7 + Math.random() * 6;
+      const edge = Math.random();
+      let sx: number, sy: number;
+      if (edge < 0.6) {
+        // spawn from top edge
+        sx = Math.random() * W * 0.8;
+        sy = -10;
+      } else {
+        // spawn from left edge
+        sx = -10;
+        sy = Math.random() * H * 0.5;
+      }
+      const maxLife = 40 + Math.random() * 30;
+      shootingStars.push({
+        x: sx, y: sy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0,
+        maxLife,
+        tailLen: 60 + Math.random() * 60,
+        alpha: 0,
+      });
+    };
+
+    const drawShootingStars = () => {
+      spawnTimer++;
+      if (spawnTimer >= SPAWN_INTERVAL + Math.random() * 60) {
+        spawnTimer = 0;
+        if (shootingStars.length < 4) spawnStar();
+      }
+
+      for (let i = shootingStars.length - 1; i >= 0; i--) {
+        const s = shootingStars[i];
+        s.x += s.vx;
+        s.y += s.vy;
+        s.life++;
+
+        // fade in for first 8 frames, hold, fade out for last 12
+        if (s.life < 8) {
+          s.alpha = s.life / 8;
+        } else if (s.life > s.maxLife - 12) {
+          s.alpha = Math.max(0, (s.maxLife - s.life) / 12);
+        } else {
+          s.alpha = 1;
+        }
+
+        if (s.life >= s.maxLife || s.x > W + 50 || s.y > H + 50) {
+          shootingStars.splice(i, 1);
+          continue;
+        }
+
+        // tail: gradient line from tail-end to head
+        const tailX = s.x - s.vx / Math.hypot(s.vx, s.vy) * s.tailLen;
+        const tailY = s.y - s.vy / Math.hypot(s.vx, s.vy) * s.tailLen;
+
+        const grad = ctx.createLinearGradient(tailX, tailY, s.x, s.y);
+        grad.addColorStop(0, `rgba(255,200,1,0)`);
+        grad.addColorStop(0.6, `rgba(255,200,1,${s.alpha * 0.25})`);
+        grad.addColorStop(1, `rgba(255,255,255,${s.alpha * 0.9})`);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(tailX, tailY);
+        ctx.lineTo(s.x, s.y);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.2;
+        ctx.shadowColor = "rgba(255,200,1,0.8)";
+        ctx.shadowBlur = 6;
+        ctx.stroke();
+        ctx.restore();
+
+        // bright head dot
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${s.alpha * 0.95})`;
+        ctx.fill();
+      }
+    };
+
+    const draw = () => {
+      ctx.clearRect(0, 0, W, H);
+      drawShootingStars();
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0) p.x = W;
+        if (p.x > W) p.x = 0;
+        if (p.y < 0) p.y = H;
+        if (p.y > H) p.y = 0;
+        p.pulse += p.pulseSpeed;
+        const glow = 0.38 + Math.sin(p.pulse) * 0.22;
+        for (let j = i + 1; j < particles.length; j++) {
+          const q = particles[j];
+          const dx = p.x - q.x, dy = p.y - q.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < LINK_DIST) {
+            const alpha = (1 - dist / LINK_DIST) * 0.16;
+            ctx.beginPath();
+            ctx.strokeStyle = `rgba(${p.color},${alpha})`;
+            ctx.lineWidth = 0.7;
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(q.x, q.y);
+            ctx.stroke();
+          }
+        }
+        const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 4);
+        grad.addColorStop(0, `rgba(${p.color},${glow})`);
+        grad.addColorStop(1, `rgba(${p.color},0)`);
+        ctx.beginPath();
+        ctx.fillStyle = grad;
+        ctx.arc(p.x, p.y, p.r * 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${p.color},${glow * 1.6})`;
+        ctx.fill();
+      }
+      animRef.current = requestAnimationFrame(draw);
+    };
+
+    const onResize = () => {
+      W = canvas.offsetWidth;
+      H = canvas.offsetHeight;
+      canvas.width = W;
+      canvas.height = H;
+    };
+    window.addEventListener("resize", onResize);
+    animRef.current = requestAnimationFrame(draw);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      cancelAnimationFrame(animRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const cleanup = init();
+    return cleanup;
+  }, [init]);
+
+  return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />;
+}
+
+function CountUp({ target, suffix = "", decimals = 0 }: { target: number; suffix?: string; decimals?: number }) {
+  const [val, setVal] = useState(0);
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true });
+
+  useEffect(() => {
+    if (!inView) return;
+    const duration = 1800;
+    const steps = 60;
+    const inc = target / steps;
+    let current = 0;
+    const timer = setInterval(() => {
+      current = Math.min(current + inc, target);
+      setVal(current);
+      if (current >= target) clearInterval(timer);
+    }, duration / steps);
+    return () => clearInterval(timer);
+  }, [inView, target]);
+
+  return (
+    <span ref={ref}>
+      {decimals > 0 ? val.toFixed(decimals) : Math.floor(val)}
+      {suffix}
+    </span>
+  );
+}
+
+function NodeVisual() {
+  return (
+    <svg viewBox="0 0 260 100" className="w-full h-16 opacity-60" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="glow-node">
+          <feGaussianBlur stdDeviation="2.5" result="coloredBlur"/>
+          <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      {[30,90,150,210].map((x, i) => (
+        <g key={i}>
+          <circle cx={x} cy={50} r={10} fill="none" stroke="#FFC801" strokeWidth="1.5" filter="url(#glow-node)" />
+          <circle cx={x} cy={50} r={4} fill="#FFC801" filter="url(#glow-node)">
+            <animate attributeName="r" values="3;5;3" dur={`${1.4 + i * 0.3}s`} repeatCount="indefinite"/>
+          </circle>
+          {i < 3 && (
+            <line x1={x + 10} y1={50} x2={x + 69} y2={50} stroke="#FFC801" strokeWidth="1" strokeDasharray="4 3" opacity="0.4">
+              <animate attributeName="stroke-dashoffset" values="0;-14" dur="1s" repeatCount="indefinite"/>
+            </line>
+          )}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+export default function Landing() {
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [expandedFeature, setExpandedFeature] = useState<number | null>(0);
+  const [isAnnual, setIsAnnual] = useState(true);
+  const [currencyCode, setCurrencyCode] = useState<CurrencyCode>("USD");
+  const [isCurrencyDropdownOpen, setIsCurrencyDropdownOpen] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => setIsScrolled(window.scrollY > 20);
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const activeCurrency = PRICING_MATRIX.currencies[currencyCode];
+
+  const formatPrice = (baseMonthlyUsd: number): string => {
+    const discountMultiplier = isAnnual ? PRICING_MATRIX.annualDiscountRate : 1;
+    const converted = baseMonthlyUsd * discountMultiplier * activeCurrency.rate;
+    return new Intl.NumberFormat(activeCurrency.locale, {
+      style: "currency",
+      currency: activeCurrency.code,
+      maximumFractionDigits: 0,
+    }).format(converted);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#172B36] text-[#F1F6F4] overflow-x-hidden selection:bg-[#FFC801]/30">
+      <style>{`
+        @keyframes marquee {
+          0% { transform: translateX(0%); }
+          100% { transform: translateX(-50%); }
+        }
+        .animate-marquee { animation: marquee 28s linear infinite; }
+        .glow-heading {
+          text-shadow: 0 0 40px rgba(255,200,1,0.35), 0 0 80px rgba(255,200,1,0.12);
+        }
+        .glow-heading-sm {
+          text-shadow: 0 0 24px rgba(255,200,1,0.28), 0 0 48px rgba(255,200,1,0.10);
+        }
+        .glow-gold {
+          text-shadow: 0 0 20px rgba(255,200,1,0.6), 0 0 40px rgba(255,200,1,0.3);
+        }
+        .card-glow:hover {
+          box-shadow: 0 0 0 1px rgba(255,200,1,0.2), 0 8px 40px rgba(255,200,1,0.06);
+        }
+        .stat-ring {
+          filter: drop-shadow(0 0 12px rgba(255,200,1,0.5));
+        }
+        @keyframes spin-slow { to { transform: rotate(360deg); } }
+        .spin-slow { animation: spin-slow 12s linear infinite; }
+        @keyframes float {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-8px); }
+        }
+        .float { animation: float 4s ease-in-out infinite; }
+      `}</style>
+
+      {/* ── NAVBAR ── */}
+      <nav className={`fixed top-0 w-full z-50 transition-all duration-500 ${
+        isScrolled
+          ? "bg-[#172B36]/85 backdrop-blur-md border-b border-[#FFC801]/10 py-3"
+          : "bg-transparent py-5"
+      }`}>
+        <div className="container mx-auto px-6 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <div className="w-8 h-8 rounded-lg bg-[#FFC801] flex items-center justify-center shadow-[0_0_18px_rgba(255,200,1,0.45)] group-hover:shadow-[0_0_30px_rgba(255,200,1,0.65)] transition-all">
+              <Zap className="w-4 h-4 text-[#172B36]" />
+            </div>
+            <span className="font-['JetBrains_Mono'] font-bold text-xl tracking-tight">Armory AI</span>
+          </Link>
+
+          <div className="hidden md:flex items-center gap-8">
+            {["Platform","Agents","Pricing","Docs"].map(l => (
+              <a key={l} href={`#${l.toLowerCase()}`} className="text-sm font-medium text-[#F1F6F4]/60 hover:text-[#F1F6F4] transition-colors">{l}</a>
+            ))}
+          </div>
+
+          <div className="hidden md:flex items-center gap-4">
+            <button className="text-sm font-medium text-[#F1F6F4]/60 hover:text-[#F1F6F4] px-4 py-2 transition-colors" data-testid="button-login">Log in</button>
+            <motion.button
+              whileHover={{ scale: 1.04 }}
+              className="px-5 py-2.5 rounded-lg bg-[#FFC801] text-[#172B36] text-sm font-bold shadow-[0_0_20px_rgba(255,200,1,0.3)] hover:shadow-[0_0_30px_rgba(255,200,1,0.5)] transition-all"
+              data-testid="button-get-started"
+            >
+              Get Started
+            </motion.button>
+          </div>
+
+          <button className="md:hidden" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} data-testid="button-mobile-menu">
+            {mobileMenuOpen ? <X /> : <Menu />}
+          </button>
+        </div>
+      </nav>
+
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-40 bg-[#172B36]/97 backdrop-blur-xl pt-24 px-6 flex flex-col gap-6 md:hidden">
+          {["Platform","Agents","Pricing","Docs"].map(l => (
+            <a key={l} href={`#${l.toLowerCase()}`} onClick={() => setMobileMenuOpen(false)} className="text-2xl font-['JetBrains_Mono'] font-medium border-b border-[#F1F6F4]/10 pb-4">{l}</a>
+          ))}
+          <div className="flex flex-col gap-3 mt-6">
+            <button className="w-full h-12 text-base border border-[#F1F6F4]/20 rounded-lg" data-testid="button-login-mobile">Log in</button>
+            <button className="w-full h-12 text-base bg-[#FFC801] text-[#172B36] font-bold rounded-lg" data-testid="button-get-started-mobile">Get Started</button>
+          </div>
+        </div>
+      )}
+
+      {/* ── HERO ── */}
+      <section className="relative flex flex-col items-center justify-center min-h-screen overflow-hidden pt-20">
+        <div className="absolute inset-0 z-0 pointer-events-none">
+          <ParticleCanvas />
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#172B36]" />
+          <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[500px] bg-[#114C5A]/20 blur-[140px] rounded-full" />
+        </div>
+
+        <div className="relative z-10 container mx-auto px-6 text-center max-w-6xl">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#FFC801]/30 bg-[#FFC801]/8 text-[#FFC801] text-xs font-['JetBrains_Mono'] font-semibold tracking-widest mb-8"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[#FFC801] animate-pulse" />
+            AI AUTOMATION PLATFORM — NOW IN BETA
+          </motion.div>
+
+          <motion.h1
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.1 }}
+            className="font-['JetBrains_Mono'] font-bold tracking-tight leading-[1.05] mb-8 glow-heading"
+            style={{ fontSize: "clamp(2.8rem, 8vw, 7rem)" }}
+          >
+            Power your future<br />
+            <span className="text-[#FFC801] glow-gold">with AI</span>
+          </motion.h1>
+
+          <motion.p
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.22 }}
+            className="text-lg md:text-xl text-[#F1F6F4]/60 mb-12 max-w-2xl mx-auto leading-relaxed"
+          >
+            Armory AI turns your most complex business challenges into intelligent, automated workflows — built for teams that refuse to settle.
+          </motion.p>
+
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.34 }}
+            className="flex flex-col sm:flex-row items-center justify-center gap-4"
+          >
+            <motion.button
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.98 }}
+              className="w-full sm:w-auto px-10 py-4 rounded-xl bg-[#FFC801] text-[#172B36] text-base font-bold shadow-[0_0_30px_rgba(255,200,1,0.35)] hover:shadow-[0_0_50px_rgba(255,200,1,0.55)] transition-all"
+              data-testid="button-start-building"
+            >
+              Start Building Free
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.04 }}
+              className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 rounded-xl border border-[#F1F6F4]/15 text-[#F1F6F4]/75 hover:border-[#FFC801]/40 hover:text-[#F1F6F4] transition-all text-base font-medium"
+              data-testid="button-see-action"
+            >
+              <Play className="w-4 h-4" /> Watch demo
+            </motion.button>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 1, delay: 0.6 }}
+            className="mt-16"
+          >
+            <NodeVisual />
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ── STATS ── */}
+      <section className="py-20 border-y border-[#F1F6F4]/8 relative overflow-hidden" id="platform">
+        <div className="absolute inset-0 bg-[#114C5A]/10 pointer-events-none" />
+        <div className="container mx-auto px-6 max-w-5xl relative z-10">
+          <div className="grid md:grid-cols-3 gap-8">
+            {[
+              { label: "System Load", value: 99, suffix: "%", decimals: 0, sub: "global cluster utilization", icon: <Activity className="w-5 h-5" /> },
+              { label: "SLA Response", value: 99.99, suffix: "%", decimals: 2, sub: "uptime guarantee", icon: <Zap className="w-5 h-5" /> },
+              { label: "Growth Rate", value: 82, suffix: "%", decimals: 0, sub: "YoY customer growth", icon: <GitBranch className="w-5 h-5" /> },
+            ].map((stat, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5, delay: i * 0.12 }}
+                className="relative group"
+              >
+                <div className="bg-[#1E3A47] border border-[#F1F6F4]/8 rounded-2xl p-8 text-center card-glow transition-all duration-300 overflow-hidden">
+                  <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#FFC801]/40 to-transparent" />
+                  <div className="flex items-center justify-center gap-2 text-[#FFC801]/70 mb-4 text-sm font-['JetBrains_Mono'] tracking-wider">
+                    {stat.icon}
+                    {stat.label.toUpperCase()}
+                  </div>
+                  <div className="text-5xl md:text-6xl font-['JetBrains_Mono'] font-bold text-[#FFC801] mb-2 glow-gold">
+                    <CountUp target={stat.value} suffix={stat.suffix} decimals={stat.decimals} />
+                  </div>
+                  <p className="text-sm text-[#F1F6F4]/45 font-medium">{stat.sub}</p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── FEATURES BENTO GRID ── */}
+      <section className="py-28 relative" id="agents">
+        <div className="container mx-auto px-6 max-w-6xl">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="text-center mb-16"
+          >
+            <p className="text-xs font-['JetBrains_Mono'] tracking-[0.25em] text-[#FFC801]/70 mb-4">CAPABILITIES</p>
+            <h2 className="font-['JetBrains_Mono'] font-bold tracking-tight mb-5 glow-heading-sm" style={{ fontSize: "clamp(2rem, 5vw, 3.5rem)" }}>
+              Built for builders who<br />demand control
+            </h2>
+            <p className="text-[#F1F6F4]/55 text-lg max-w-xl mx-auto">Four pillars of the Armory AI platform — each one production-grade from day one.</p>
+          </motion.div>
+
+          {/* Desktop: Bento Grid */}
+          <div className="hidden md:grid md:grid-cols-3 gap-4 auto-rows-[260px]">
+            {bentoFeatures.map((feat, i) => (
+              <motion.div
+                key={feat.id}
+                initial={{ opacity: 0, scale: 0.96 }}
+                whileInView={{ opacity: 1, scale: 1 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.45, delay: i * 0.09 }}
+                className={`relative rounded-2xl border overflow-hidden flex flex-col p-7 group card-glow transition-all duration-300 ${feat.span} ${
+                  feat.accent
+                    ? "bg-[#1E3A47] border-[#FFC801]/25"
+                    : "bg-[#1A3240] border-[#F1F6F4]/8"
+                }`}
+              >
+                {feat.accent && (
+                  <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#FFC801]/60 to-transparent" />
+                )}
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-5 ${feat.accent ? "bg-[#FFC801] text-[#172B36]" : "bg-[#FFC801]/10 text-[#FFC801]"}`}>
+                  {feat.icon}
+                </div>
+                <h3 className={`font-['JetBrains_Mono'] font-bold text-xl mb-3 ${feat.accent ? "glow-heading-sm" : ""}`}>{feat.title}</h3>
+                <p className="text-[#F1F6F4]/55 text-sm leading-relaxed flex-1">{feat.description}</p>
+                {feat.visual === "canvas" && (
+                  <div className="absolute bottom-5 right-5 opacity-20 group-hover:opacity-35 transition-opacity">
+                    <svg viewBox="0 0 140 80" width="140" height="80" xmlns="http://www.w3.org/2000/svg">
+                      {[[20,20],[70,15],[120,25],[20,60],[70,55],[120,65]].map(([cx,cy],j) => (
+                        <g key={j}>
+                          <circle cx={cx} cy={cy} r="5" fill="#FFC801"/>
+                          {j < 5 && <line x1={cx} y1={cy} x2={[20,70,120,20,70,120][j+1]} y2={[20,15,25,60,55,65][j+1]} stroke="#FFC801" strokeWidth="1" opacity="0.5"/>}
+                        </g>
+                      ))}
+                    </svg>
+                  </div>
+                )}
+                {feat.visual === "pulse" && (
+                  <div className="absolute bottom-4 right-4 w-10 h-10 opacity-30 group-hover:opacity-50 transition-opacity">
+                    <div className="w-full h-full rounded-full border-2 border-[#FFC801] animate-ping" />
+                  </div>
+                )}
+                {feat.visual === "shield" && (
+                  <div className="absolute bottom-4 right-4 opacity-20 group-hover:opacity-35 transition-opacity">
+                    <Shield className="w-12 h-12 text-[#FFC801]" />
+                  </div>
+                )}
+                {feat.visual === "metrics" && (
+                  <div className="absolute bottom-4 right-5 flex items-end gap-1 opacity-25 group-hover:opacity-40 transition-opacity">
+                    {[40,65,45,80,55,90,70].map((h, j) => (
+                      <div key={j} className="w-3 bg-[#FFC801] rounded-t-sm" style={{ height: `${h * 0.4}px` }} />
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Mobile: Accordion */}
+          <div className="md:hidden flex flex-col gap-3">
+            {bentoFeatures.map((feat, i) => {
+              const isOpen = expandedFeature === i;
+              return (
+                <motion.div
+                  key={feat.id}
+                  initial={{ opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.35, delay: i * 0.07 }}
+                  className={`rounded-2xl border overflow-hidden transition-all duration-300 ${
+                    feat.accent ? "bg-[#1E3A47] border-[#FFC801]/30" : "bg-[#1A3240] border-[#F1F6F4]/10"
+                  }`}
+                >
+                  <button
+                    className="w-full flex items-center justify-between px-5 py-4 text-left"
+                    onClick={() => setExpandedFeature(isOpen ? null : i)}
+                    data-testid={`accordion-feature-${i}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${feat.accent ? "bg-[#FFC801] text-[#172B36]" : "bg-[#FFC801]/10 text-[#FFC801]"}`}>
+                        <span className="scale-75">{feat.icon}</span>
+                      </div>
+                      <span className="font-['JetBrains_Mono'] font-bold text-base">{feat.title}</span>
+                    </div>
+                    <ChevronDown
+                      className={`w-5 h-5 text-[#F1F6F4]/40 shrink-0 transition-transform duration-300 ${isOpen ? "rotate-180 text-[#FFC801]" : ""}`}
+                    />
+                  </button>
+                  <div className={`overflow-hidden transition-all duration-300 ${isOpen ? "max-h-48 opacity-100" : "max-h-0 opacity-0"}`}>
+                    <p className="px-5 pb-5 pt-0 text-[#F1F6F4]/60 text-sm leading-relaxed pl-[4.25rem]">
+                      {feat.description}
+                    </p>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ── BUILD LOGIC AT SCALE ── */}
+      <section className="py-28 relative overflow-hidden border-t border-[#F1F6F4]/8">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#FFC801]/4 blur-[120px] rounded-full" />
+        </div>
+        <div className="container mx-auto px-6 max-w-6xl relative z-10">
+          <div className="grid md:grid-cols-2 gap-16 items-center">
+            <motion.div
+              initial={{ opacity: 0, x: -30 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6 }}
+            >
+              <p className="text-xs font-['JetBrains_Mono'] tracking-[0.25em] text-[#FFC801]/70 mb-4">HOW IT WORKS</p>
+              <h2 className="font-['JetBrains_Mono'] font-bold tracking-tight mb-6 glow-heading-sm" style={{ fontSize: "clamp(2rem, 4.5vw, 3.2rem)" }}>
+                Build logic<br />at scale
+              </h2>
+              <p className="text-[#F1F6F4]/60 text-lg leading-relaxed mb-8">
+                Design agent pipelines visually, then deploy instantly. Armory AI handles orchestration, retry logic, state persistence, and error recovery — so your team focuses on what matters.
+              </p>
+              <div className="flex flex-col gap-4">
+                {[
+                  { step: "01", text: "Design your workflow on the visual canvas" },
+                  { step: "02", text: "Connect AI agents and data sources" },
+                  { step: "03", text: "Deploy with one click — scale automatically" },
+                ].map((item, i) => (
+                  <motion.div
+                    key={i}
+                    initial={{ opacity: 0, x: -20 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ delay: i * 0.12 }}
+                    className="flex items-start gap-4"
+                  >
+                    <span className="font-['JetBrains_Mono'] text-[#FFC801] font-bold text-sm mt-0.5 shrink-0">{item.step}</span>
+                    <span className="text-[#F1F6F4]/75">{item.text}</span>
+                  </motion.div>
+                ))}
+              </div>
+              <motion.button
+                whileHover={{ scale: 1.04 }}
+                className="mt-10 inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-[#FFC801] text-[#172B36] font-bold text-sm shadow-[0_0_24px_rgba(255,200,1,0.3)] hover:shadow-[0_0_40px_rgba(255,200,1,0.5)] transition-all"
+              >
+                See the platform <ArrowRight className="w-4 h-4" />
+              </motion.button>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, x: 30 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6, delay: 0.1 }}
+              className="relative"
+            >
+              <div className="bg-[#1A3240] border border-[#F1F6F4]/10 rounded-2xl p-8 relative overflow-hidden float">
+                <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#FFC801]/40 to-transparent" />
+                <div className="text-xs font-['JetBrains_Mono'] text-[#FFC801]/50 tracking-widest mb-6">WORKFLOW EDITOR</div>
+                <svg viewBox="0 0 360 220" className="w-full" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <filter id="glow-wf">
+                      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                      <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                    </filter>
+                  </defs>
+                  {[
+                    { x: 30, y: 95, label: "Trigger", color: "#114C5A" },
+                    { x: 130, y: 45, label: "Enrich", color: "#1E3A47" },
+                    { x: 130, y: 145, label: "Filter", color: "#1E3A47" },
+                    { x: 240, y: 95, label: "AI Agent", color: "#FFC801", textColor: "#172B36" },
+                    { x: 320, y: 95, label: "Output", color: "#114C5A" },
+                  ].map((node, i) => (
+                    <g key={i} filter="url(#glow-wf)">
+                      <rect x={node.x} y={node.y - 18} width={70} height={36} rx={8} fill={node.color} stroke={node.color === "#FFC801" ? "#FFC801" : "#FFC801"} strokeWidth={node.color === "#FFC801" ? "1.5" : "0.5"} opacity={node.color === "#FFC801" ? 1 : 0.8}/>
+                      <text x={node.x + 35} y={node.y + 5} textAnchor="middle" fill={node.textColor ?? "#F1F6F4"} fontSize="9" fontFamily="JetBrains Mono, monospace" fontWeight="600">{node.label}</text>
+                    </g>
+                  ))}
+                  {[
+                    [100, 95, 130, 63],
+                    [100, 95, 130, 145],
+                    [200, 63, 240, 95],
+                    [200, 145, 240, 95],
+                    [310, 95, 320, 95],
+                  ].map(([x1,y1,x2,y2], i) => (
+                    <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#FFC801" strokeWidth="1.2" strokeDasharray="5 3" opacity="0.4">
+                      <animate attributeName="stroke-dashoffset" values="0;-16" dur="1.2s" repeatCount="indefinite"/>
+                    </line>
+                  ))}
+                </svg>
+                <div className="flex gap-3 mt-4">
+                  {["Running","3 agents active","2.1k ops/min"].map((tag, i) => (
+                    <span key={i} className={`text-xs font-['JetBrains_Mono'] px-3 py-1 rounded-full ${i === 0 ? "bg-[#FFC801]/15 text-[#FFC801] border border-[#FFC801]/30" : "bg-[#F1F6F4]/5 text-[#F1F6F4]/50 border border-[#F1F6F4]/10"}`}>
+                      {i === 0 && <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#FFC801] mr-1.5 animate-pulse" />}
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── TRUSTED BY ── */}
+      <section className="py-16 border-t border-[#F1F6F4]/8 overflow-hidden">
+        <p className="text-center text-xs font-['JetBrains_Mono'] tracking-[0.25em] text-[#F1F6F4]/30 mb-10">TRUSTED BY TEAMS AT</p>
+        <div className="relative flex overflow-x-hidden">
+          <div className="absolute left-0 top-0 bottom-0 w-24 bg-gradient-to-r from-[#172B36] to-transparent z-10 pointer-events-none" />
+          <div className="absolute right-0 top-0 bottom-0 w-24 bg-gradient-to-l from-[#172B36] to-transparent z-10 pointer-events-none" />
+          <div className="flex whitespace-nowrap animate-marquee items-center gap-12">
+            {[...["Meridian","Vaultex","Apex Systems","Strato","CoreAI","DataBridge","Nexus","Fulcrum"],...["Meridian","Vaultex","Apex Systems","Strato","CoreAI","DataBridge","Nexus","Fulcrum"]].map((name, i) => (
+              <span key={i} className="text-2xl font-['JetBrains_Mono'] font-bold text-[#F1F6F4]/18 hover:text-[#F1F6F4]/40 transition-colors px-4">{name}</span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── PRICING ── */}
+      <section className="py-28 border-t border-[#F1F6F4]/8 relative" id="pricing">
+        <div className="container mx-auto px-6">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="text-center max-w-3xl mx-auto mb-14"
+          >
+            <p className="text-xs font-['JetBrains_Mono'] tracking-[0.25em] text-[#FFC801]/70 mb-4">PRICING</p>
+            <h2 className="font-['JetBrains_Mono'] font-bold tracking-tight mb-8 glow-heading-sm" style={{ fontSize: "clamp(2rem, 5vw, 3.2rem)" }}>
+              Simple, honest pricing
+            </h2>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <div className="flex items-center gap-1 bg-[#1A3240] p-1 rounded-xl border border-[#F1F6F4]/10">
+                {[["Monthly", false], ["Annual", true]].map(([label, annual]) => (
+                  <button
+                    key={String(label)}
+                    className={`px-6 py-2 rounded-lg text-sm font-medium transition-all ${isAnnual === annual ? "bg-[#FFC801] text-[#172B36] font-bold shadow-sm" : "text-[#F1F6F4]/50 hover:text-[#F1F6F4]"}`}
+                    onClick={() => setIsAnnual(annual as boolean)}
+                    data-testid={`toggle-${String(label).toLowerCase()}`}
+                  >{label}{annual && isAnnual ? " (−20%)" : ""}</button>
+                ))}
+              </div>
+              <div className="relative">
+                <button
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#F1F6F4]/12 bg-[#1A3240] text-sm font-['JetBrains_Mono'] font-medium hover:border-[#FFC801]/30 transition-all"
+                  onClick={() => setIsCurrencyDropdownOpen(!isCurrencyDropdownOpen)}
+                  data-testid="dropdown-currency"
+                >
+                  {activeCurrency.code} ({activeCurrency.symbol}) <ChevronDown className="w-4 h-4" />
+                </button>
+                {isCurrencyDropdownOpen && (
+                  <div className="absolute top-full right-0 mt-2 bg-[#1A3240] border border-[#F1F6F4]/12 rounded-xl shadow-xl z-20 overflow-hidden min-w-[140px]">
+                    {(Object.keys(PRICING_MATRIX.currencies) as CurrencyCode[]).map(code => {
+                      const c = PRICING_MATRIX.currencies[code];
+                      return (
+                        <button
+                          key={code}
+                          className={`w-full text-left px-4 py-3 text-sm hover:bg-[#FFC801]/10 transition-colors font-['JetBrains_Mono'] ${currencyCode === code ? "text-[#FFC801] font-semibold" : "text-[#F1F6F4]/60"}`}
+                          onClick={() => { setCurrencyCode(code); setIsCurrencyDropdownOpen(false); }}
+                          data-testid={`option-currency-${code}`}
+                        >
+                          {c.code} ({c.symbol})
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </motion.div>
+
+          <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+            {PRICING_MATRIX.plans.map((plan, idx) => (
+              <motion.div
+                key={plan.id}
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: idx * 0.1 }}
+                className={`relative rounded-2xl p-8 flex flex-col overflow-hidden ${
+                  plan.popular
+                    ? "bg-[#1E3A47] border-2 border-[#FFC801]/60 shadow-[0_0_40px_rgba(255,200,1,0.1)] md:-mt-4"
+                    : "bg-[#1A3240] border border-[#F1F6F4]/10"
+                }`}
+              >
+                {plan.popular && (
+                  <>
+                    <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#FFC801] to-transparent" />
+                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#FFC801] text-[#172B36] text-[10px] font-['JetBrains_Mono'] font-black px-3 py-1 rounded-full uppercase tracking-widest">
+                      Most Popular
+                    </div>
+                  </>
+                )}
+                <div className="mb-6">
+                  <h3 className="text-lg font-['JetBrains_Mono'] font-bold mb-1">{plan.name}</h3>
+                  <p className="text-[#F1F6F4]/45 text-sm">{plan.tagline}</p>
+                </div>
+                <div className="mb-8 flex items-end gap-1">
+                  <span className={`text-5xl font-['JetBrains_Mono'] font-bold ${plan.popular ? "text-[#FFC801] glow-gold" : ""}`}>
+                    {formatPrice(plan.baseMonthlyUsd)}
+                  </span>
+                  <span className="text-[#F1F6F4]/40 mb-1.5 text-sm">/mo</span>
+                </div>
+                <motion.button
+                  whileHover={{ scale: 1.03 }}
+                  className={`w-full h-11 rounded-xl text-sm font-bold mb-8 transition-all ${
+                    plan.popular
+                      ? "bg-[#FFC801] text-[#172B36] shadow-[0_0_20px_rgba(255,200,1,0.3)] hover:shadow-[0_0_30px_rgba(255,200,1,0.5)]"
+                      : "border border-[#F1F6F4]/15 text-[#F1F6F4]/80 hover:border-[#FFC801]/30 hover:text-[#F1F6F4]"
+                  }`}
+                  data-testid={`button-plan-${plan.id}`}
+                >
+                  {plan.cta}
+                </motion.button>
+                <div className="flex flex-col gap-3">
+                  {plan.features.map((f, fi) => (
+                    <div key={fi} className="flex items-start gap-3 text-sm text-[#F1F6F4]/70">
+                      <Check className="w-4 h-4 text-[#FFC801] shrink-0 mt-0.5" />
+                      <span>{f}</span>
+                    </div>
+                  ))}
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── TESTIMONIALS ── */}
+      <section className="py-24 border-t border-[#F1F6F4]/8">
+        <div className="container mx-auto px-6 max-w-6xl">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="text-center mb-14"
+          >
+            <p className="text-xs font-['JetBrains_Mono'] tracking-[0.25em] text-[#FFC801]/70 mb-4">TESTIMONIALS</p>
+            <h2 className="font-['JetBrains_Mono'] font-bold tracking-tight glow-heading-sm" style={{ fontSize: "clamp(2rem, 5vw, 3rem)" }}>
+              What builders say
+            </h2>
+          </motion.div>
+          <div className="grid md:grid-cols-3 gap-5">
+            {testimonials.map((t, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.1 }}
+                className="bg-[#1A3240] border border-[#F1F6F4]/8 rounded-2xl p-7 flex flex-col gap-6 card-glow transition-all duration-300"
+              >
+                <div className="flex gap-1">
+                  {[...Array(5)].map((_, si) => <span key={si} className="text-[#FFC801] text-sm">★</span>)}
+                </div>
+                <p className="text-[#F1F6F4]/75 text-sm leading-relaxed flex-1">"{t.quote}"</p>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-[#FFC801]/15 border border-[#FFC801]/25 text-[#FFC801] flex items-center justify-center font-['JetBrains_Mono'] font-bold text-sm">
+                    {t.initial}
+                  </div>
+                  <div>
+                    <div className="font-semibold text-sm text-[#F1F6F4]">{t.name}</div>
+                    <div className="text-xs text-[#F1F6F4]/40">{t.title}</div>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── CTA BAND ── */}
+      <section className="py-24 border-t border-[#F1F6F4]/8 relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-[#114C5A]/30 to-transparent pointer-events-none" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-[#FFC801]/5 blur-[100px] rounded-full pointer-events-none" />
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          className="container mx-auto px-6 text-center max-w-3xl relative z-10"
+        >
+          <h2 className="font-['JetBrains_Mono'] font-bold tracking-tight mb-6 glow-heading" style={{ fontSize: "clamp(2rem, 5vw, 3.2rem)" }}>
+            Ready to automate<br /><span className="text-[#FFC801] glow-gold">everything?</span>
+          </h2>
+          <p className="text-[#F1F6F4]/55 text-lg mb-10">Start free. No credit card. Deploy your first agent in minutes.</p>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <motion.button
+              whileHover={{ scale: 1.04 }}
+              className="px-10 py-4 rounded-xl bg-[#FFC801] text-[#172B36] font-bold text-base shadow-[0_0_30px_rgba(255,200,1,0.35)] hover:shadow-[0_0_50px_rgba(255,200,1,0.6)] transition-all"
+            >
+              Start Building Free
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.04 }}
+              className="px-8 py-4 rounded-xl border border-[#F1F6F4]/15 text-[#F1F6F4]/70 hover:border-[#FFC801]/40 hover:text-[#F1F6F4] transition-all font-medium"
+            >
+              Talk to Sales
+            </motion.button>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* ── FOOTER ── */}
+      <footer className="border-t border-[#FFC801]/20 bg-[#172B36] pt-12 pb-8">
+        <div className="container mx-auto px-6">
+          <div className="flex flex-col md:flex-row justify-between items-center gap-6">
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg bg-[#FFC801] flex items-center justify-center">
+                <Zap className="w-3.5 h-3.5 text-[#172B36]" />
+              </div>
+              <span className="font-['JetBrains_Mono'] font-bold text-base">Armory AI</span>
+            </div>
+            <div className="flex gap-6 text-sm text-[#F1F6F4]/40">
+              {["Privacy","Terms","Docs","Status","Blog"].map(l => (
+                <a key={l} href="#" className="hover:text-[#FFC801] transition-colors">{l}</a>
+              ))}
+            </div>
+            <div className="text-xs text-[#F1F6F4]/25 font-['JetBrains_Mono']">© 2026 Armory AI</div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
